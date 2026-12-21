@@ -1,7 +1,9 @@
 dependencies {
     implementation project(':model')
     implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
-    runtimeOnly 'org.postgresql:r2dbc-postgresql'
+    implementation 'org.postgresql:r2dbc-postgresql'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 
     // Flyway corre solo al arranque (JDBC); la operación es 100% R2DBC
     implementation 'org.flywaydb:flyway-core'
