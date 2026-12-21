@@ -69,14 +69,15 @@ public final class ClasificadorTriaje {
 
     /**
      * Una queja es administrativa si, normalizada (minúsculas, sin tildes, espacios colapsados),
-     * contiene alguna de las frases configuradas.
+     * es igual a alguna de las frases configuradas. No basta con que la contenga: "seguimiento de
+     * herida infectada" es una queja clínica y no debe bajar al nivel 5.
      */
     public boolean esQuejaAdministrativa(String quejaPrincipal) {
         if (quejaPrincipal == null || quejaPrincipal.isBlank()) {
             return false;
         }
         String queja = normalizar(quejaPrincipal);
-        return quejasAdministrativas.stream().anyMatch(queja::contains);
+        return quejasAdministrativas.stream().anyMatch(queja::equals);
     }
 
     static String normalizar(String texto) {

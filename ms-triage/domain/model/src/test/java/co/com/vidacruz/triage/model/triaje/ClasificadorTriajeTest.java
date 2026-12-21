@@ -123,14 +123,14 @@ class ClasificadorTriajeTest {
 
         @ParameterizedTest(name = "\"{0}\"")
         @ValueSource(strings = {"Renovación de recetario", "RENOVACION DE RECETARIO", "  renovación   de recetario ",
-                "Documentos de incapacidad", "Recolección de resultados de laboratorio", "Vacunación",
-                "vacunacion influenza", "Seguimiento post operatorio"})
+                "Documentos", "Recolección de resultados", "Vacunación", "seguimiento"})
         void reconoceVariantesNormalizadas(String queja) {
             assertThat(clasificador.clasificar(normal().build(), queja)).isEqualTo(NO_URGENTE_2);
         }
 
         @ParameterizedTest(name = "\"{0}\"")
-        @ValueSource(strings = {"Dolor abdominal", "Herida por cortar", "Fiebre"})
+        @ValueSource(strings = {"Dolor abdominal", "Herida por cortar", "Fiebre",
+                "Seguimiento de herida infectada", "Documentos perdidos tras caída", "Reacción a la vacunación"})
         void quejasClinicasSonNivelCuatro(String queja) {
             assertThat(clasificador.clasificar(normal().build(), queja)).isEqualTo(NO_URGENTE);
         }
