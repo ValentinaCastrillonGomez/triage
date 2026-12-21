@@ -1,0 +1,7 @@
+# Infraestructura para clústeres de desarrollo o demo (1 réplica cada uno).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres.yaml
+  - kafka.yaml
+  - redis.yaml

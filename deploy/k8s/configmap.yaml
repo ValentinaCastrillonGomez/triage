@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vidacruz-config
+data:
+  DB_HOST: postgres
+  DB_NAME: triage
+  DB_USERNAME: triage
+  DB_SSL_MODE: disable          # "require" con Azure Database for PostgreSQL
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  REDIS_HOST: redis
+  LOG_FORMAT: ecs
+  TRIAGE_SLA_FACTOR: "1.0"
+  OTEL_EXPORT_ENABLED: "false"

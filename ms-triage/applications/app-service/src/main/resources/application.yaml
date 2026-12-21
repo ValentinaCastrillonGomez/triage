@@ -11,14 +11,14 @@ spring:
     # Propaga el contexto de trazado (traceId en logs y spans) a través de los operadores de Reactor
     context-propagation: auto
   r2dbc:
-    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:triage}
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:triage}?sslMode=${DB_SSL_MODE:disable}
     username: ${DB_USERNAME:triage}
     password: ${DB_PASSWORD:triage}
     pool:
       initial-size: 2
       max-size: 10
   flyway:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:triage}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:triage}?sslmode=${DB_SSL_MODE:disable}
     user: ${DB_USERNAME:triage}
     password: ${DB_PASSWORD:triage}
     locations: classpath:db/migration

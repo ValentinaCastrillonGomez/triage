@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-asistente
+  labels: { app: ms-asistente }
+spec:
+  replicas: 1  # el canal SSE es en memoria
+  selector:
+    matchLabels: { app: ms-asistente }
+  template:
+    metadata:
+      labels: { app: ms-asistente }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8082"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: ms-asistente
+          image: vidacruz/ms-asistente
+          ports:
+            - { name: http, containerPort: 8082 }
+          envFrom:
+            - configMapRef: { name: vidacruz-config }
+          env:
+            - name: GEMINI_API_KEY
+              valueFrom: { secretKeyRef: { name: vidacruz-secrets, key: GEMINI_API_KEY } }
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: vidacruz-secrets, key: REDIS_PASSWORD } }
+            - name: ASISTENTE_API_KEYS
+              valueFrom: { secretKeyRef: { name: vidacruz-secrets, key: ASISTENTE_API_KEYS } }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ms-asistente
+spec:
+  selector: { app: ms-asistente }
+  ports:
+    - { name: http, port: 80, targetPort: http }

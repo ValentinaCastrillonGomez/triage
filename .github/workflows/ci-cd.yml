@@ -1,0 +1,88 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests ${{ matrix.servicio }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        servicio: [ ms-triage, ms-asistente ]
+    defaults:
+      run:
+        working-directory: ${{ matrix.servicio }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      # Unitarios, ArchUnit, BlockHound e integración con Testcontainers (Docker del runner).
+      # EvaluacionRagGeminiIT se omite: no hay GEMINI_API_KEY en CI.
+      - run: ./gradlew build --no-daemon --console=plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reportes-${{ matrix.servicio }}
+          path: ${{ matrix.servicio }}/**/build/reports/tests/
+          retention-days: 7
+
+  # Despliegue continuo a Azure Container Apps. Se activa cuando el repositorio tiene las variables
+  # AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID y ACR_NAME (federación OIDC, sin secretos).
+  deploy:
+    name: Despliegue a Azure
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    environment: azure
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      RG: rg-vidacruz
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Construir y subir imágenes
+        run: |
+          az acr login -n "${{ vars.ACR_NAME }}"
+          for s in ms-triage ms-asistente; do
+            img="${{ vars.ACR_NAME }}.azurecr.io/vidacruz/$s:$TAG"
+            docker build -t "$img" "$s"
+            docker push "$img"
+          done
+      - name: Actualizar Container Apps
+        run: |
+          for s in ms-triage ms-asistente; do
+            az containerapp update -g "$RG" -n "$s" \
+              --image "${{ vars.ACR_NAME }}.azurecr.io/vidacruz/$s:$TAG" -o none
+          done
+      - name: Smoke test
+        run: |
+          for s in ms-triage ms-asistente; do
+            fqdn=$(az containerapp show -g "$RG" -n "$s" --query properties.configuration.ingress.fqdn -o tsv)
+            for i in $(seq 1 30); do
+              curl -fsS "https://$fqdn/actuator/health/readiness" && break
+              sleep 10
+            done
+            curl -fsS "https://$fqdn/actuator/health/readiness" | grep -q UP
+          done

@@ -1,0 +1,22 @@
+# Manifests para AKS u otro Kubernetes. Uso: kubectl apply -k deploy/k8s
+# En producción, PostgreSQL, Kafka y Redis deberían ser servicios gestionados
+# (Azure Database for PostgreSQL, Event Hubs con API Kafka, Azure Cache for Redis):
+# basta con cambiar los valores del ConfigMap y quitar "infra" de los recursos.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vidacruz
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - infra
+  - ms-triage.yaml
+  - ms-asistente.yaml
+# El Secret NO se versiona con valores reales: copiar secret.example.yaml, completarlo y aplicarlo aparte,
+# o usar Azure Key Vault con el Secrets Store CSI Driver.
+images:
+  - name: vidacruz/ms-triage
+    newName: acrvidacruzb58c73.azurecr.io/vidacruz/ms-triage
+    newTag: latest
+  - name: vidacruz/ms-asistente
+    newName: acrvidacruzb58c73.azurecr.io/vidacruz/ms-asistente
+    newTag: latest

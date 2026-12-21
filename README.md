@@ -99,7 +99,7 @@ Las decisiones principales están en los ADR:
 | Seguridad | Spring Security WebFlux (API key), Bean Validation |
 | Tests | JUnit 5, Reactor `StepVerifier`, Mockito, Testcontainers (PostgreSQL, Kafka, Redis), WireMock (LLM), ArchUnit |
 | Build | Gradle 8 (scaffold Clean Architecture de Bancolombia) |
-| Infraestructura | Docker, docker-compose, manifests de Kubernetes, Azure Container Apps, GitHub Actions, GHCR |
+| Infraestructura | Docker, docker-compose, manifests de Kubernetes, Azure Container Apps, Bicep, ACR, GitHub Actions |
 
 ---
 
@@ -149,10 +149,29 @@ npx newman run docs/postman/VidaCruz.postman_collection.json --folder "2. RF-01 
 podman compose --profile observabilidad up -d   # UI en http://localhost:16686
 ```
 
-## 4. Despliegue en Azure 🚧
+## 4. Despliegue en Azure
 
-Ver [ADR-0008](docs/adr/0008-despliegue-azure-container-apps.md) y [`deploy/`](deploy/).
-URLs públicas: _se completan al desplegar_.
+Azure Container Apps en **Central US** ([ADR-0008](docs/adr/0008-despliegue-azure-container-apps.md)):
+
+| Servicio | URL pública |
+| :--- | :--- |
+| ms-triage | https://ms-triage.graybay-62eac09d.centralus.azurecontainerapps.io |
+| ms-asistente | https://ms-asistente.graybay-62eac09d.centralus.azurecontainerapps.io |
+
+- `GET /actuator/health/readiness` es público. El resto exige `X-API-Key`; las claves de Azure se entregan aparte.
+- El entorno puede estar apagado para ahorrar crédito; se enciende con `deploy/azure/apagar.ps1 -Encender`.
+
+Componentes: environment con VNet propia, PostgreSQL Flexible B1ms con TLS, Kafka (KRaft) y Redis como Container Apps con ingress TCP interno, imágenes en ACR descargadas con identidad administrada y logs en Log Analytics.
+
+```powershell
+./deploy/azure/desplegar.ps1            # crea o actualiza todo (requiere az login, podman y GEMINI_API_KEY en .env)
+./deploy/azure/apagar.ps1               # desactiva las apps y detiene PostgreSQL
+./deploy/azure/apagar.ps1 -Encender
+az group delete -n rg-vidacruz --yes    # borrar todo al terminar
+```
+
+- **Kubernetes:** `deploy/k8s/` tiene los manifests con Kustomize (Deployments con probes, recursos y `securityContext`, Services, ConfigMap, plantilla de Secret e infraestructura de desarrollo). Se aplican con `kubectl apply -k deploy/k8s`.
+- **CI/CD:** `.github/workflows/ci-cd.yml` corre los tests de ambos servicios en cada push o PR. En `main` despliega a Azure cuando el repositorio tiene configuradas las variables OIDC.
 
 ---
 

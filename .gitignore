@@ -5,3 +5,7 @@
 *.iml
 **/out/
 .DS_Store
+
+# Secretos generados por deploy/azure/desplegar.ps1
+deploy/azure/.secretos.local.json
+deploy/k8s/secret.yaml
