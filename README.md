@@ -7,13 +7,6 @@ Backend reactivo (Spring Boot 3 + WebFlux + Project Reactor) compuesto por dos m
 | **ms-triage** | Registro y clasificación automática (RN-01), flujo de estados (RF-02), monitoreo de SLA y escalamiento (RF-03), reporte de operación con SQL avanzado (RF-05), auditoría clínica (RN-04). Publica eventos en `triaje.eventos`. | PostgreSQL (R2DBC) |
 | **ms-asistente** | Consulta de protocolos con RAG y anti-alucinación (RF-04 A), vista del estado de la urgencia reconstruida desde Kafka (RF-04 B), alertas de escalamiento al equipo médico (RF-06). | Redis (vista materializada) + vector store en memoria |
 
-
-**Accesos rápidos:**
-- [Arquitectura](#1-arquitectura)
-- [Ejecución local](#3-ejecución-local)
-- [Azure](#4-despliegue-en-azure)
-- [Tests](#5-tests)
-
 ---
 
 ## 1. Arquitectura
@@ -92,19 +85,20 @@ ms-asistente/
 
 ArchUnit (`ArchitectureTest`) verifica en cada build que el dominio no depende de Spring ni de la infraestructura.
 
-Las decisiones principales están en los ADR:
+### Decisiones clave
 
-| ADR | Decisión |
-| :--- | :--- |
-| [0001](docs/adr/0001-descomposicion-y-arquitectura.md) | Dos microservicios con arquitectura hexagonal reactiva |
-| [0002](docs/adr/0002-formato-eventos-kafka.md) | Eventos JSON con sobre (estilo CloudEvents) y clave `pacienteId` |
-| [0003](docs/adr/0003-outbox-e-idempotencia-escalamiento.md) | Transactional outbox y escalamiento idempotente con UPDATE condicional |
-| [0004](docs/adr/0004-rag-vector-store-y-anti-alucinacion.md) | RAG con Spring AI, vector store en memoria y guardrails anti-alucinación |
-| [0005](docs/adr/0005-modo-degradado-llm.md) | Circuit breaker y modo degradado (`503`) sobre el LLM |
-| [0006](docs/adr/0006-alertas-escalamiento.md) | RF-06: alertas por SSE y webhook configurable |
-| [0007](docs/adr/0007-autenticacion-api-key.md) | Autenticación por API key |
-| [0008](docs/adr/0008-despliegue-azure-container-apps.md) | Despliegue en Azure Container Apps (optimizado para la capa gratuita) |
+| ADR | Decisión | Justificación |
+| :--- | :--- | :--- |
+| [0001](docs/adr/0001-arquitectura-y-eventos.md) | Dos microservicios hexagonales reactivos, integrados solo por eventos JSON en Kafka con clave `pacienteId` | El triaje no depende del asistente, y la clave garantiza el orden de los eventos de cada paciente |
+| [0001](docs/adr/0001-arquitectura-y-eventos.md) | Transactional outbox y escalamiento con un UPDATE condicional | Estado, auditoría y evento se guardan en una sola transacción; el escalamiento ocurre una única vez aunque haya varias réplicas |
+| [0002](docs/adr/0002-asistente-ia-rag-y-modo-degradado.md) | RAG con Spring AI, vector store en memoria y guardrails antes y después del LLM | El corpus es pequeño, y ninguna respuesta sale sin una fuente válida recuperada del corpus |
+| [0002](docs/adr/0002-asistente-ia-rag-y-modo-degradado.md) | Circuit breaker, timeout y retry sobre el LLM, con `503` explícito | Falla rápido cuando el proveedor cae y no bloquea el event loop |
+| [0003](docs/adr/0003-alertas-seguridad-y-despliegue.md) | Alertas por SSE y webhook (Teams, Slack o Discord) | Tiempo real sin infraestructura extra; la caída de un canal no frena al otro |
+| [0003](docs/adr/0003-alertas-seguridad-y-despliegue.md) | API key por header con roles | Simple de operar sin un proveedor de identidad; migrable a JWT sin tocar los casos de uso |
+| [0003](docs/adr/0003-alertas-seguridad-y-despliegue.md) | Azure Container Apps con PostgreSQL Flexible | HTTPS, probes y escalado nativos, a menor costo que AKS |
+| [0004](docs/adr/0004-interpretacion-de-reglas-ambiguas.md) | Interpretación de reglas ambiguas (nivel 5 por coincidencia exacta, `ESCALADO` como flag, alcance del reporte) | Ante la duda se elige la lectura que prioriza la seguridad del paciente |
 
+El contrato de los eventos está en el [ADR-0001](docs/adr/0001-arquitectura-y-eventos.md#contrato-de-eventos).
 
 ---
 
@@ -129,34 +123,97 @@ Las decisiones principales están en los ADR:
 
 ## 3. Ejecución local
 
-**Prerrequisitos:** Podman 5+ (o Docker) con un proveedor de Compose v2, y una API key de Gemini ([aistudio.google.com](https://aistudio.google.com/apikey)). El JDK solo hace falta para desarrollar, porque la compilación ocurre dentro del contenedor. El stack completo usa cerca de 3 GB de RAM. Con Podman sobre WSL, la memoria la define WSL (por defecto, el 50% de la RAM del equipo) y se ajusta en `%UserProfile%\.wslconfig`.
+### Requisitos
 
-Levantar todo con un solo comando (el archivo es Compose estándar, así que también funciona `docker compose up --build`):
+- **Docker** con Compose v2 (o Podman 5+, reemplazando `docker` por `podman`).
+- Unos **4 GB de RAM** disponibles para los contenedores.
+- Una **API key de Gemini**, gratuita en [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
-```powershell
-Copy-Item .env.example .env   # completar GEMINI_API_KEY y las API keys de los servicios
-podman compose up --build     # PostgreSQL, Kafka, Redis, ms-triage, ms-asistente
+### Pasos
+
+**1. Clonar el repositorio**
+
+```bash
+git clone https://github.com/ValentinaCastrillonGomez/triage.git
+cd triage
 ```
+
+**2. Crear el archivo `.env`** a partir de la plantilla:
+
+```bash
+cp .env.example .env        # en Windows (cmd): copy .env.example .env
+```
+
+Abrir `.env` y completar `GEMINI_API_KEY`. El resto ya trae valores de desarrollo.
+
+**3. Levantar todo con un solo comando**
+
+```bash
+docker compose up --build
+```
+
+Levanta PostgreSQL, Kafka, Redis, `ms-triage` y `ms-asistente`. La primera vez tarda varios minutos.
+
+**4. Verificar que los servicios estén listos**
+
+```bash
+curl http://localhost:8081/actuator/health/readiness   # ms-triage
+curl http://localhost:8082/actuator/health/readiness   # ms-asistente
+```
+
+Ambos deben responder `{"status":"UP"}`.
+
+**5. Hacer una primera petición**
+
+```bash
+# Registrar un paciente (debe clasificar como CRITICO)
+curl -X POST http://localhost:8081/triage/pacientes \
+  -H "X-API-Key: dev-enfermeria" -H "Content-Type: application/json" \
+  -d '{"nombreCompleto":"Paciente E1","edad":45,"frecuenciaCardiaca":130,"presionSistolica":180,"presionDiastolica":110,"spo2":97,"temperatura":36.8,"dolor":8,"gcs":15,"quejaPrincipal":"Dolor toracico"}'
+
+# Consultar al asistente (debe responder citando PROTO-001)
+curl -X POST http://localhost:8082/asistente/consulta \
+  -H "X-API-Key: dev-medico" -H "Content-Type: application/json" \
+  -d '{"pregunta":"Cuales son las medidas iniciales ante una crisis hipertensiva?"}'
+```
+
+**Detener el entorno:** `docker compose down`. Para borrar también los datos: `docker compose down -v`.
+
+### Servicios y puertos
 
 | Servicio | URL |
 | :--- | :--- |
 | ms-triage | http://localhost:8081 |
-| ms-asistente | http://localhost:8082 (alertas en vivo: `curl -N -H "X-API-Key: dev-medico" http://localhost:8082/alertas/stream`) |
-| Jaeger (perfil `observabilidad`) | http://localhost:16686 |
+| ms-asistente | http://localhost:8082 |
+| Alertas en vivo (SSE) | `curl -N -H "X-API-Key: dev-medico" http://localhost:8082/alertas/stream` |
+| Jaeger (opcional, perfil `observabilidad`) | http://localhost:16686 |
 | Kafka UI (opcional, perfil `tools`) | http://localhost:8090 |
 
-**Probar el escalamiento sin esperar:** en `.env`, `TRIAGE_SLA_INTERVALO=10s` y `TRIAGE_SLA_FACTOR=0.1`. El factor multiplica el tiempo de vencimiento sin cambiar el SLA informado: un CRITICO (SLA 5 min) se escala a los ~30-40 s. Se puede ver en `GET /triage/pacientes/{id}` (`flags.escalado`), en el topic (`paciente_escalado`) y en `/actuator/prometheus` (`triage_escalamientos_total`).
+Los perfiles opcionales se activan con `docker compose --profile observabilidad --profile tools up -d`.
 
-> En Windows PowerShell 5.1, `Invoke-RestMethod` muestra mal las tildes de las respuestas (las decodifica como Latin-1). El servicio responde UTF-8 válido: usa `curl.exe` o PowerShell 7.
+### Configuración
 
-**Modelos de IA** (configurables): chat `gemini-3.5-flash-lite`, embeddings `gemini-embedding-001`, umbral de similitud 0,70 (calibración en el [ADR-0004](docs/adr/0004-rag-vector-store-y-anti-alucinacion.md)).
+Todas las variables están documentadas en [`.env.example`](.env.example). Las más útiles:
 
-### Probar la API
+| Variable | Para qué sirve | Valor por defecto |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | API key del proveedor de IA | (vacía, obligatoria para el asistente) |
+| `TRIAGE_SLA_INTERVALO` | Cada cuánto se evalúan los SLA | `30s` |
+| `TRIAGE_SLA_FACTOR` | Multiplica el tiempo de vencimiento (`0.1` para demos) | `1.0` |
+| `TRIAGE_API_KEYS`, `ASISTENTE_API_KEYS` | Claves de acceso con formato `clave:ROL` | claves `dev-*` |
+| `ALERTAS_WEBHOOK_URL` | Webhook de Teams, Slack o Discord para las alertas | (vacío, deshabilitado) |
+| `OTEL_EXPORT_ENABLED` | Exporta trazas a Jaeger | `false` |
 
-Los endpoints requieren `X-API-Key` (claves de desarrollo en `.env.example`: `dev-enfermeria`, `dev-medico`, `dev-admin`). La colección [`docs/postman/VidaCruz.postman_collection.json`](docs/postman/VidaCruz.postman_collection.json) recorre E1-E6, las transiciones, la auditoría, el reporte, las 3 consultas del asistente y la seguridad, con asserts automáticos:
+**Probar el escalamiento sin esperar:** en `.env`, `TRIAGE_SLA_INTERVALO=10s` y `TRIAGE_SLA_FACTOR=0.1`, y reiniciar con `docker compose up -d`. El factor acorta el vencimiento sin cambiar el SLA informado: un paciente CRITICO (SLA 5 min) se escala a los ~30-40 s. Se puede ver en `GET /triage/pacientes/{id}` (`flags.escalado`) y en `/actuator/prometheus` (`triage_escalamientos_total`).
 
-```powershell
-npx newman run docs/postman/VidaCruz.postman_collection.json --folder "2. RF-01 Registro y clasificación (E1-E6)"
+**Modelos de IA** (configurables): chat `gemini-3.5-flash-lite`, embeddings `gemini-embedding-001`, umbral de similitud 0,70 (calibración en el [ADR-0002](docs/adr/0002-asistente-ia-rag-y-modo-degradado.md)).
+
+### Probar la API con Postman
+
+Todos los endpoints requieren el header `X-API-Key`. La colección [`docs/postman/VidaCruz.postman_collection.json`](docs/postman/VidaCruz.postman_collection.json) recorre E1-E6, las transiciones, la auditoría, el reporte, las 3 consultas del asistente y la seguridad, con asserts automáticos. Se puede importar en Postman o correr desde la terminal con Node.js:
+
+```bash
+npx newman run docs/postman/VidaCruz.postman_collection.json
 ```
 
 ### Observabilidad
@@ -166,30 +223,33 @@ npx newman run docs/postman/VidaCruz.postman_collection.json --folder "2. RF-01 
 - **Métricas:** `/actuator/prometheus` (rol ADMIN): `triage_clasificaciones_total{nivel}`, `triage_escalamientos_total{nivel}`, `asistente_llm_latencia_seconds{operacion}`, `asistente_consultas_total{resultado}`, entre otras.
 - **Trazado distribuido (OpenTelemetry):** la traza de una petición al triaje continúa en el asistente a través de Kafka. El outbox guarda el `traceparent` y el consumidor lo retoma con la observación de reactor-kafka. Para verla en Jaeger:
 
-```powershell
+```bash
 # en .env: OTEL_EXPORT_ENABLED=true
-podman compose --profile observabilidad up -d   # UI en http://localhost:16686
+docker compose --profile observabilidad up -d   # UI en http://localhost:16686
 ```
 
 ## 4. Despliegue en Azure
 
-Azure Container Apps en **Central US** ([ADR-0008](docs/adr/0008-despliegue-azure-container-apps.md)):
+Azure Container Apps en **Central US** ([ADR-0003](docs/adr/0003-alertas-seguridad-y-despliegue.md)):
 
 | Servicio | URL pública |
 | :--- | :--- |
 | ms-triage | https://ms-triage.graybay-62eac09d.centralus.azurecontainerapps.io |
 | ms-asistente | https://ms-asistente.graybay-62eac09d.centralus.azurecontainerapps.io |
 
-- `GET /actuator/health/readiness` es público. El resto exige `X-API-Key`; las claves de Azure se entregan aparte.
-- El entorno puede estar apagado para ahorrar crédito; se enciende con `deploy/azure/apagar.ps1 -Encender`, que tarda unos 5 minutos. Conviene encenderlo antes de hacer push a `main`: el CD activa una revisión nueva de las apps, pero no arranca PostgreSQL.
+- `GET /actuator/health/readiness` es público. El resto exige `X-API-Key`; las claves de Azure no están en el repositorio.
+- Para usar la colección de Postman contra Azure, cambiar `baseTriage`, `baseAsistente` y las tres `apiKey*`.
+- El entorno puede estar apagado para reducir costos.
 
 Componentes: environment con VNet propia, PostgreSQL Flexible B1ms con TLS, Kafka (KRaft) y Redis como Container Apps con ingress TCP interno, imágenes en ACR descargadas con identidad administrada y logs en Log Analytics.
 
-```powershell
-./deploy/azure/desplegar.ps1            # crea o actualiza todo (requiere az login, podman y GEMINI_API_KEY en .env)
-./deploy/azure/apagar.ps1               # desactiva las apps y detiene PostgreSQL
-./deploy/azure/apagar.ps1 -Encender
-az group delete -n rg-vidacruz --yes    # borrar todo al terminar
+**Desplegar en una suscripción propia.** Requiere [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) con sesión iniciada (`az login`), [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) (`pwsh`, disponible en Windows, macOS y Linux), Docker o Podman, y `GEMINI_API_KEY` en `.env`:
+
+```bash
+pwsh deploy/azure/desplegar.ps1 -Contenedores docker   # crea o actualiza todo
+pwsh deploy/azure/apagar.ps1                           # desactiva las apps y detiene PostgreSQL
+pwsh deploy/azure/apagar.ps1 -Encender                 # vuelve a encender
+az group delete -n rg-vidacruz --yes                   # borra todos los recursos
 ```
 
 - **Kubernetes:** `deploy/k8s/` tiene los manifests con Kustomize (Deployments con probes, recursos y `securityContext`, Services, ConfigMap, plantilla de Secret e infraestructura de desarrollo). Se aplican con `kubectl apply -k deploy/k8s`.
@@ -205,29 +265,13 @@ az group delete -n rg-vidacruz --yes    # borrar todo al terminar
 
 ## 5. Tests
 
+Requieren **JDK 21** y **Docker en ejecución** (Testcontainers).
+
 ```bash
-cd ms-triage && ./gradlew build      # requiere Docker o Podman para Testcontainers
-cd ms-asistente && ./gradlew build   # con GEMINI_API_KEY definida corre además la evaluación contra Gemini real
+cd ms-triage && ./gradlew build        # en Windows: gradlew.bat build
+cd ../ms-asistente && ./gradlew build  # con GEMINI_API_KEY definida corre además la evaluación contra Gemini real
 ```
 
-| Servicio | Tests | Qué cubren |
-| :--- | :---: | :--- |
-| ms-triage | 154 | Unitarios: dominio y casos de uso. Integración: PostgreSQL y Kafka reales con Testcontainers. Seguridad y arquitectura. |
-| ms-asistente | 69 (3 se omiten sin `GEMINI_API_KEY`) | Unitarios: guardrail, RAG y lector de eventos. Integración: Kafka y Redis reales, receptor de webhook y SSE. Seguridad y arquitectura. |
-
-
-| Caso | Test |
-| :--- | :--- |
-| Clasificación E1 a E6 | `ClasificadorTriajeTest` y `PacientesApiIT` |
-| Transiciones válidas e inválidas (`409`) | `EstadoClinicoTest`, `CambiarEstadoUseCaseTest` y `PacientesApiIT` |
-| Idempotencia del escalamiento, incluso con dos evaluaciones concurrentes | `EscalarPacientesVencidosUseCaseTest` y `EscalamientoIT` |
-| Citas del RAG y fuente inventada rechazada | `GuardrailCitasTest` y `ConsultaRagIT` |
-| Sin coincidencia y sin alucinación | `ConsultarProtocolosUseCaseTest`, `ConsultaRagIT` y `EvaluacionRagGeminiIT` |
-| Modo degradado (`503`) | `ConsultaRagIT` |
-
-- **LLM:** en los tests se reemplaza por beans falsos de `ChatModel` y `EmbeddingModel` (`ModelosFalsos`), que permiten simular respuestas, citas inventadas, timeouts y caídas.
-- **Llamadas bloqueantes:** BlockHound está activo en todos los tests y falla si algo bloquea el event loop. Así se detectaron la conexión perezosa de Lettuce (Redis) y la lectura de `/dev/urandom` en Linux.
-- **CI:** GitHub Actions corre los dos `build` en cada push y publica cada test fallido como anotación.
-
----
-
+- **ms-triage:** unitarios de dominio y casos de uso; integración con PostgreSQL y Kafka (Testcontainers).
+- **ms-asistente:** unitarios del RAG y del guardrail de citas; integración con Kafka y Redis. El LLM se reemplaza por modelos falsos (`ModelosFalsos`).
+- **Ambos:** tests de seguridad, de arquitectura (ArchUnit) y BlockHound para detectar llamadas bloqueantes.
