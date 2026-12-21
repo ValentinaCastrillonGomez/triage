@@ -20,7 +20,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-/** Verifica el outbox de punta a punta: API → PostgreSQL → relay → Kafka. */
+/** Verifica el outbox de punta a punta: API -> PostgreSQL -> relay -> Kafka. */
 class EventosKafkaIT extends IntegracionBase {
 
     @Autowired

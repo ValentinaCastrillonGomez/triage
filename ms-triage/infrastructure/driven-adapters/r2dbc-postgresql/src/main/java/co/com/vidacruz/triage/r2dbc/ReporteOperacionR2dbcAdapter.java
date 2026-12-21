@@ -21,7 +21,7 @@ import java.util.Map;
  *   <li>{@code registrados}: pacientes del rango con su hora (date_trunc en UTC).</li>
  *   <li>{@code entradas}: entradas a consulta numeradas por paciente con {@code ROW_NUMBER() OVER (PARTITION BY ...)}
  *       para quedarse con la <b>primera</b>.</li>
- *   <li>{@code esperas}: minutos de espera registro → primera consulta (NULL si no ha entrado).</li>
+ *   <li>{@code esperas}: minutos de espera registro -> primera consulta (NULL si no ha entrado).</li>
  *   <li>Agregado final por hora: {@code COUNT(*) FILTER (WHERE nivel = ...)}, {@code AVG} y
  *       {@code percentile_cont(0.95) WITHIN GROUP} (ambos ignoran los NULL).</li>
  * </ol>

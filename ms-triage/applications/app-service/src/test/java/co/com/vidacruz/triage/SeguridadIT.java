@@ -1,5 +1,6 @@
 package co.com.vidacruz.triage;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -78,7 +79,7 @@ class SeguridadIT extends IntegracionBase {
         String id = con(ClienteConApiKey.ENFERMERIA).post().uri("/triage/pacientes")
                 .bodyValue(PacientesApiIT.cuerpo(72, 120, 80, 99, 36.5, 2, 15, "Herida")).exchange()
                 .expectStatus().isCreated()
-                .expectBody(com.fasterxml.jackson.databind.JsonNode.class).returnResult().getResponseBody()
+                .expectBody(JsonNode.class).returnResult().getResponseBody()
                 .get("id").asText();
 
         con(ClienteConApiKey.MEDICO).patch().uri("/triage/pacientes/{id}/estado", id)

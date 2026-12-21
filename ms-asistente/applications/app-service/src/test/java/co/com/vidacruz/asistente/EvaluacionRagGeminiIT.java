@@ -7,6 +7,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -29,7 +30,7 @@ import static org.awaitility.Awaitility.await;
         "logging.structured.format.console="
 })
 @AutoConfigureWebTestClient(timeout = "60s")
-@org.springframework.context.annotation.Import(ClienteConApiKey.class)
+@Import(ClienteConApiKey.class)
 class EvaluacionRagGeminiIT {
 
     @DynamicPropertySource

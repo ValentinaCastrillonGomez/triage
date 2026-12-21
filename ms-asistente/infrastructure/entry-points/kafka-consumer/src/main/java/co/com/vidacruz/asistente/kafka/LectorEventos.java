@@ -3,12 +3,14 @@ package co.com.vidacruz.asistente.kafka;
 import co.com.vidacruz.asistente.model.evento.EventoTriaje;
 import co.com.vidacruz.asistente.model.evento.TipoEventoTriaje;
 import co.com.vidacruz.asistente.model.urgencias.NivelTriaje;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -17,8 +19,8 @@ import java.util.UUID;
 /**
  * Traduce el sobre JSON de {@code triaje.eventos} al modelo de dominio.
  * <ul>
- *   <li>Mensaje mal formado → {@link EventoInvalidoException} (va a la DLQ).</li>
- *   <li>{@code eventType} desconocido → vacío (compatibilidad hacia adelante: se ignora).</li>
+ *   <li>Mensaje mal formado -> {@link EventoInvalidoException} (va a la DLQ).</li>
+ *   <li>{@code eventType} desconocido -> vacío (compatibilidad hacia adelante: se ignora).</li>
  * </ul>
  */
 @Component
@@ -34,7 +36,7 @@ public class LectorEventos {
         JsonNode raiz;
         try {
             raiz = objectMapper.readTree(json);
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
             throw new EventoInvalidoException("JSON inválido: " + e.getMessage());
         }
         if (raiz == null || !raiz.isObject()) {
@@ -54,9 +56,7 @@ public class LectorEventos {
                     Instant.parse(texto(raiz, "occurredAt")),
                     NivelTriaje.valueOf(texto(data, "nivel")),
                     datos));
-        } catch (EventoInvalidoException e) {
-            throw e;
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException | DateTimeException e) {
             throw new EventoInvalidoException("Campo inválido en el evento: " + e.getMessage());
         }
     }

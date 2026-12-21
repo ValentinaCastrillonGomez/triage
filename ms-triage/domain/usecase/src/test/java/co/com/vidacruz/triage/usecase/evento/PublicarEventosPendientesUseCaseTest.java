@@ -16,6 +16,7 @@ import reactor.test.StepVerifier;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -51,7 +52,7 @@ class PublicarEventosPendientesUseCaseTest {
 
         StepVerifier.create(useCase.ejecutar(10)).expectNext(3L).verifyComplete();
 
-        var orden = org.mockito.Mockito.inOrder(publicador, bandeja);
+        var orden = inOrder(publicador, bandeja);
         orden.verify(publicador).publicar(e1);
         orden.verify(bandeja).marcarPublicado(e1.id());
         orden.verify(publicador).publicar(e2);

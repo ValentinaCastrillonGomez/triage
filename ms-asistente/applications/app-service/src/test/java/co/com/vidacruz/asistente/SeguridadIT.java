@@ -4,7 +4,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import java.time.Duration;
@@ -65,7 +67,7 @@ class SeguridadIT extends IntegracionBase {
         con(null).get().uri("/alertas/stream?apiKey=" + ClienteConApiKey.ENFERMERIA)
                 .accept(MediaType.TEXT_EVENT_STREAM).exchange()
                 .expectStatus().isOk()
-                .returnResult(new org.springframework.core.ParameterizedTypeReference<org.springframework.http.codec.ServerSentEvent<String>>() {
+                .returnResult(new ParameterizedTypeReference<ServerSentEvent<String>>() {
                 })
                 .getResponseBody().take(1).blockFirst(Duration.ofSeconds(5));
         con(null).get().uri("/alertas/stream").accept(MediaType.TEXT_EVENT_STREAM).exchange()

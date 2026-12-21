@@ -3,6 +3,7 @@ package co.com.vidacruz.triage;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -22,7 +23,7 @@ import org.testcontainers.utility.DockerImageName;
 })
 @AutoConfigureWebTestClient
 @AutoConfigureObservability
-@org.springframework.context.annotation.Import(ClienteConApiKey.class)
+@Import(ClienteConApiKey.class)
 public abstract class IntegracionBase {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(

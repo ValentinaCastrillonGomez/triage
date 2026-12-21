@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -24,6 +25,7 @@ import reactor.test.StepVerifier;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -43,7 +45,7 @@ class EventosTriajeIT extends IntegracionBase {
     ObjectMapper mapper;
 
     @Autowired
-    org.springframework.data.redis.core.ReactiveStringRedisTemplate redis;
+    ReactiveStringRedisTemplate redis;
 
     @BeforeAll
     static void crearProductor() {
@@ -59,7 +61,7 @@ class EventosTriajeIT extends IntegracionBase {
     }
 
     private static String evento(UUID eventId, String tipo, UUID paciente, String nivel, Map<String, Object> extra) {
-        Map<String, Object> data = new java.util.LinkedHashMap<>(extra);
+        Map<String, Object> data = new LinkedHashMap<>(extra);
         data.put("nivel", nivel);
         try {
             return new ObjectMapper().writeValueAsString(Map.of(

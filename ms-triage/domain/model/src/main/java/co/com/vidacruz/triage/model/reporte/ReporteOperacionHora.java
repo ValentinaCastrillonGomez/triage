@@ -12,7 +12,7 @@ import java.util.Map;
  * @param totalRegistrados      pacientes registrados en esa hora
  * @param porNivel              conteo por nivel de triaje (todos los niveles presentes, con 0 si no hubo)
  * @param pacientesAtendidos    pacientes que ya entraron a consulta (base del promedio y del p95)
- * @param esperaPromedioMinutos promedio registro → primera entrada a consulta; null si nadie entró a consulta
+ * @param esperaPromedioMinutos promedio registro -> primera entrada a consulta; null si nadie entró a consulta
  * @param esperaP95Minutos      percentil 95 de esa espera; null si nadie entró a consulta
  */
 public record ReporteOperacionHora(

@@ -4,6 +4,7 @@ import co.com.vidacruz.asistente.model.exceptions.AsistenteNoDisponibleException
 import co.com.vidacruz.asistente.model.gateways.RepositorioProtocolos;
 import co.com.vidacruz.asistente.model.protocolo.FragmentoProtocolo;
 import co.com.vidacruz.asistente.model.protocolo.FragmentoRecuperado;
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -25,7 +26,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -92,7 +95,7 @@ public class IndiceProtocolos implements RepositorioProtocolos {
                         doc.getScore() == null ? 0 : doc.getScore()))
                 .filter(f -> f.fragmento() != null)
                 .doOnNext(f -> log.debug("Recuperado {} (similitud {})", f.fragmento().id(),
-                        String.format(java.util.Locale.ROOT, "%.3f", f.similitud())));
+                        String.format(Locale.ROOT, "%.3f", f.similitud())));
     }
 
     /** Lee el corpus, lo fragmenta y lo embebe. Bloqueante: solo se invoca en {@code boundedElastic}. */
@@ -115,14 +118,14 @@ public class IndiceProtocolos implements RepositorioProtocolos {
                 .toList();
         SimpleVectorStore store = SimpleVectorStore.builder(embeddingModel).build();
         store.add(documentos);
-        Map<String, FragmentoProtocolo> porDocumento = new java.util.HashMap<>();
+        Map<String, FragmentoProtocolo> porDocumento = new HashMap<>();
         for (int i = 0; i < documentos.size(); i++) {
             porDocumento.put(documentos.get(i).getId(), fragmentos.get(i));
         }
         return new Indice(store, Map.copyOf(porDocumento));
     }
 
-    @jakarta.annotation.PreDestroy
+    @PreDestroy
     void detener() {
         Disposable d = indexacion.get();
         if (d != null) {

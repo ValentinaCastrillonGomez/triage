@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 /**
  * Regla RN-01: clasificación por nivel de triaje.
  * <p>
- * Se evalúan los niveles en orden de gravedad (1 → 3); el primero que se cumple determina
+ * Se evalúan los niveles en orden de gravedad (del 1 al 3); el primero que se cumple determina
  * la clasificación, de modo que siempre rige el nivel más grave. Si no se cumple ninguno,
  * el paciente es nivel 4, salvo que su queja principal sea administrativa (nivel 5).
  */
@@ -44,7 +44,7 @@ public final class ClasificadorTriaje {
         return esQuejaAdministrativa(quejaPrincipal) ? NivelTriaje.NO_URGENTE_2 : NivelTriaje.NO_URGENTE;
     }
 
-    /** Nivel 1: FC &lt; 40 o FC &gt; 120, SpO2 &lt; 90, P. sistólica &lt; 90 o GCS ≤ 8. */
+    /** Nivel 1: {@code FC < 40, FC > 120, SpO2 < 90, sistólica < 90 o GCS <= 8}. */
     private static boolean esCritico(SignosVitales s) {
         return s.frecuenciaCardiaca() < 40 || s.frecuenciaCardiaca() > 120
                 || s.spo2() < 90
@@ -52,7 +52,7 @@ public final class ClasificadorTriaje {
                 || s.gcs() <= 8;
     }
 
-    /** Nivel 2: 90 ≤ SpO2 ≤ 93, 90 ≤ P. sistólica ≤ 100, T ≥ 38.5 o 9 ≤ GCS ≤ 13. */
+    /** Nivel 2: {@code 90 <= SpO2 <= 93, 90 <= sistólica <= 100, T >= 38.5 o 9 <= GCS <= 13}. */
     private static boolean esUrgente(SignosVitales s) {
         return entre(s.spo2(), 90, 93)
                 || entre(s.presionSistolica(), 90, 100)
@@ -60,7 +60,7 @@ public final class ClasificadorTriaje {
                 || entre(s.gcs(), 9, 13);
     }
 
-    /** Nivel 3: 90 ≤ FC ≤ 120, 38.0 ≤ T &lt; 38.5 o dolor ≥ 7. */
+    /** Nivel 3: {@code 90 <= FC <= 120, 38.0 <= T < 38.5 o dolor >= 7}. */
     private static boolean esUrgente2(SignosVitales s) {
         return entre(s.frecuenciaCardiaca(), 90, 120)
                 || (s.temperatura() >= 38.0 && s.temperatura() < 38.5)

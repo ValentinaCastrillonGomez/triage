@@ -24,7 +24,7 @@ public record AlertaEscalamiento(
         int sla = evento.entero("slaMinutos", 0);
         double esperando = evento.decimal("minutosEsperando", 0);
         Instant fecha = evento.instante("fechaEscalamiento", evento.occurredAt());
-        String mensaje = String.format(Locale.ROOT, "⚠️ Paciente %s esperando %.1f min (SLA %d min). ID %s",
+        String mensaje = String.format(Locale.ROOT, "ALERTA: paciente %s esperando %.1f min (SLA %d min). ID %s",
                 evento.nivel(), esperando, sla, evento.pacienteId());
         return new AlertaEscalamiento(evento.eventId(), evento.pacienteId(), evento.nivel(), sla, esperando, fecha,
                 mensaje);

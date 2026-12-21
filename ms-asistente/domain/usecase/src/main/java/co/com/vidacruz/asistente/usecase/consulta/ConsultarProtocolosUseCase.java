@@ -19,9 +19,9 @@ import java.util.stream.IntStream;
 /**
  * RF-04 A: consulta de protocolos con RAG y guardrails anti-alucinación (RN-05).
  * <ol>
- *   <li>Recupera fragmentos con similitud ≥ umbral. Si no hay ninguno, devuelve el aviso fijo
+ *   <li>Recupera fragmentos con similitud >= umbral. Si no hay ninguno, devuelve el aviso fijo
  *       <b>sin invocar al modelo</b>: no hay oportunidad de generar contenido clínico.</li>
- *   <li>Entrega los fragmentos al modelo etiquetados (F1, F2…) y le pide citar etiquetas.</li>
+ *   <li>Entrega los fragmentos al modelo etiquetados (F1, F2...) y le pide citar etiquetas.</li>
  *   <li>Valida las citas contra los fragmentos recuperados ({@link GuardrailCitas}).</li>
  * </ol>
  */

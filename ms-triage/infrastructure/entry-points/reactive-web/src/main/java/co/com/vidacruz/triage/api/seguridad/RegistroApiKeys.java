@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -61,7 +62,7 @@ public final class RegistroApiKeys {
         if (configuracion == null || configuracion.isBlank()) {
             return List.of();
         }
-        Map<String, ClaveRegistrada> porHash = new java.util.LinkedHashMap<>();
+        Map<String, ClaveRegistrada> porHash = new LinkedHashMap<>();
         for (String entrada : configuracion.split(",")) {
             String e = entrada.trim();
             int separador = e.lastIndexOf(':');

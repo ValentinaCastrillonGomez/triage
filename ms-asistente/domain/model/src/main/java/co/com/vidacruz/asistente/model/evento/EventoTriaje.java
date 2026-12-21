@@ -3,6 +3,7 @@ package co.com.vidacruz.asistente.model.evento;
 import co.com.vidacruz.asistente.model.urgencias.NivelTriaje;
 
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.UUID;
 
@@ -31,7 +32,7 @@ public record EventoTriaje(
         Object v = data.get(campo);
         try {
             return v == null ? porDefecto : Instant.parse(v.toString());
-        } catch (RuntimeException e) {
+        } catch (DateTimeParseException e) {
             return porDefecto;
         }
     }

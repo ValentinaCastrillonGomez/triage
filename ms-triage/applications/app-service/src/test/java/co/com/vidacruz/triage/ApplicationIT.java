@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 class ApplicationIT extends IntegracionBase {
 
     @Autowired
@@ -24,7 +26,7 @@ class ApplicationIT extends IntegracionBase {
 
         client.get().uri("/actuator/prometheus").exchange()
                 .expectStatus().isOk()
-                .expectBody(String.class).value(cuerpo -> org.assertj.core.api.Assertions.assertThat(cuerpo)
+                .expectBody(String.class).value(cuerpo -> assertThat(cuerpo)
                         .containsPattern("triage_clasificaciones_total\\{[^}]*nivel=\"CRITICO\"[^}]*} [1-9]")
                         .contains("triage_escalamientos_total{")
                         .contains("triage_transiciones_total{"));

@@ -15,15 +15,15 @@ import java.util.UUID;
  * RF-05 con datos sembrados en un rango aislado (2020-01-01) y valores esperados calculados a mano.
  *
  * <pre>
- * Hora 10:00  A CRITICO    10:05 → consulta 10:15 (10 min)   [+ entrada duplicada 10:45, se ignora]
- *             B URGENTE    10:10 → consulta 10:40 (30 min)
- *             C URGENTE    10:20 → alta directa (sin consulta)
- *             D NO_URGENTE 10:50 → consulta 11:50 (60 min)
- *   total 4 · atendidos 3 · promedio (10+30+60)/3 = 33.33
- *   p95 = percentile_cont sobre [10,30,60]: pos 0.95·2 = 1.9 → 30 + 0.9·(60−30) = 57.00
- * Hora 11:00  E NO_URGENTE_2 11:30 → sigue esperando
- *             F URGENTE_2    11:45 → consulta 11:50 (5 min)
- *   total 2 · atendidos 1 · promedio 5.00 · p95 5.00
+ * Hora 10:00  A CRITICO    10:05 -> consulta 10:15 (10 min)   [+ entrada duplicada 10:45, se ignora]
+ *             B URGENTE    10:10 -> consulta 10:40 (30 min)
+ *             C URGENTE    10:20 -> alta directa (sin consulta)
+ *             D NO_URGENTE 10:50 -> consulta 11:50 (60 min)
+ *   total 4, atendidos 3, promedio (10+30+60)/3 = 33.33
+ *   p95 = percentile_cont sobre [10,30,60]: pos 0.95*2 = 1.9 -> 30 + 0.9*(60-30) = 57.00
+ * Hora 11:00  E NO_URGENTE_2 11:30 -> sigue esperando
+ *             F URGENTE_2    11:45 -> consulta 11:50 (5 min)
+ *   total 2, atendidos 1, promedio 5.00, p95 5.00
  * Fuera de rango: 09:59 y 12:00 (hasta es exclusivo)
  * </pre>
  */

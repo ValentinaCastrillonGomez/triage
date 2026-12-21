@@ -7,8 +7,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
-import reactor.kafka.receiver.observation.KafkaReceiverObservation;
-import reactor.kafka.receiver.observation.KafkaRecordReceiverContext;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -24,6 +23,8 @@ import reactor.core.publisher.Mono;
 import reactor.kafka.receiver.KafkaReceiver;
 import reactor.kafka.receiver.ReceiverOptions;
 import reactor.kafka.receiver.ReceiverRecord;
+import reactor.kafka.receiver.observation.KafkaReceiverObservation;
+import reactor.kafka.receiver.observation.KafkaRecordReceiverContext;
 import reactor.kafka.sender.KafkaSender;
 import reactor.kafka.sender.SenderOptions;
 import reactor.kafka.sender.SenderRecord;
@@ -50,6 +51,7 @@ import java.util.function.Function;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class ConsumidorEventosTriaje implements SmartLifecycle {
 
     private final ConsumidorProperties props;
@@ -61,19 +63,6 @@ public class ConsumidorEventosTriaje implements SmartLifecycle {
     private final Disposable.Composite suscripciones = Disposables.composite();
     private volatile boolean corriendo;
     private KafkaSender<String, String> dlq;
-
-    public ConsumidorEventosTriaje(ConsumidorProperties props, LectorEventos lector,
-                                   ActualizarVistaUrgenciasUseCase actualizarVista,
-                                   NotificarEscalamientoUseCase notificarEscalamiento,
-                                   MeterRegistry meterRegistry,
-                                   ObservationRegistry observationRegistry) {
-        this.props = props;
-        this.lector = lector;
-        this.actualizarVista = actualizarVista;
-        this.notificarEscalamiento = notificarEscalamiento;
-        this.meterRegistry = meterRegistry;
-        this.observationRegistry = observationRegistry;
-    }
 
     @Override
     public void start() {
@@ -135,7 +124,7 @@ public class ConsumidorEventosTriaje implements SmartLifecycle {
     }
 
     private Mono<Void> enviarADlq(String grupo, ReceiverRecord<String, String> registro, Exception error) {
-        log.warn("Evento inválido en {}-{}@{} → DLQ: {}", registro.topic(), registro.partition(), registro.offset(),
+        log.warn("Evento inválido en {}-{}@{} -> DLQ: {}", registro.topic(), registro.partition(), registro.offset(),
                 error.getMessage());
         contar(grupo, "dlq");
         // Solo uno de los grupos reenvía a la DLQ para no duplicar el mensaje

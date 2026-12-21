@@ -3,6 +3,7 @@ package co.com.vidacruz.asistente.ia;
 import co.com.vidacruz.asistente.model.consulta.BorradorRespuesta;
 import co.com.vidacruz.asistente.model.consulta.ReferenciaContexto;
 import co.com.vidacruz.asistente.model.gateways.ModeloLenguaje;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -87,7 +88,7 @@ public class ModeloLenguajeChat implements ModeloLenguaje {
             json.path("fuentes").forEach(f -> fuentes.add(f.asText()));
             return new BorradorRespuesta(json.path("respuesta").asText(""), fuentes,
                     json.path("sinCoincidencia").asBoolean(false));
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
             log.warn("Salida del modelo no es un JSON válido; se trata como sin coincidencia");
             return BorradorRespuesta.vacia();
         }

@@ -5,7 +5,7 @@ import java.util.Set;
 
 /**
  * Estados clínicos (RF-02) y su máquina de transiciones:
- * REGISTRADO → EN_CONSULTA, REGISTRADO → ALTA, EN_CONSULTA → ALTA.
+ * REGISTRADO -> EN_CONSULTA, REGISTRADO -> ALTA, EN_CONSULTA -> ALTA.
  */
 public enum EstadoClinico {
     REGISTRADO,

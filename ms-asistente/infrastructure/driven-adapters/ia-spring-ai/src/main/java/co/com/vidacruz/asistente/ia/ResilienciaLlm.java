@@ -24,8 +24,8 @@ import java.util.concurrent.Callable;
  * Protege toda llamada al proveedor de IA:
  * <ol>
  *   <li>La llamada bloqueante del cliente HTTP de Spring AI corre en {@code boundedElastic}, nunca en el event loop.</li>
- *   <li>{@code TimeLimiter} → {@code CircuitBreaker} → {@code Retry} (instancias {@code llm} en application.yaml).</li>
- *   <li>Cualquier falla, o el circuito abierto, se traduce a {@link AsistenteNoDisponibleException} (→ 503).</li>
+ *   <li>{@code TimeLimiter} -> {@code CircuitBreaker} -> {@code Retry} (instancias {@code llm} en application.yaml).</li>
+ *   <li>Cualquier falla, o el circuito abierto, se traduce a {@link AsistenteNoDisponibleException} (-> 503).</li>
  *   <li>Mide la latencia en {@code asistente.llm.latencia{operacion,resultado}}.</li>
  * </ol>
  */

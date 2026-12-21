@@ -14,6 +14,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authentication.AuthenticationWebFilter;
@@ -89,7 +90,7 @@ public class SeguridadConfig {
 
     private static ReactiveAuthenticationManager autenticador(RegistroApiKeys registro) {
         return autenticacion -> Mono.justOrEmpty(registro.validar(String.valueOf(autenticacion.getCredentials())))
-                .<org.springframework.security.core.Authentication>map(c ->
+                .<Authentication>map(c ->
                         new UsernamePasswordAuthenticationToken(c.id(), null, c.autoridades()))
                 .switchIfEmpty(Mono.error(new BadCredentialsException("API key inválida")));
     }

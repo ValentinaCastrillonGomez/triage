@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.function.UnaryOperator;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -46,7 +47,7 @@ class NuevoPacienteTest {
         });
         assertThatThrownBy(p::validar)
                 .isInstanceOf(DatosInvalidosException.class)
-                .satisfies(e -> org.assertj.core.api.Assertions.assertThat(((DatosInvalidosException) e).errores())
+                .satisfies(e -> assertThat(((DatosInvalidosException) e).errores())
                         .extracting(ErrorCampo::campo).contains(campo));
     }
 
@@ -77,7 +78,7 @@ class NuevoPacienteTest {
         NuevoPaciente p = new NuevoPaciente("Al", 121, paciente(s -> s).signosVitales(), " ");
         assertThatThrownBy(p::validar)
                 .isInstanceOf(DatosInvalidosException.class)
-                .satisfies(e -> org.assertj.core.api.Assertions.assertThat(((DatosInvalidosException) e).errores())
+                .satisfies(e -> assertThat(((DatosInvalidosException) e).errores())
                         .extracting(ErrorCampo::campo)
                         .containsExactlyInAnyOrder("nombreCompleto", "edad", "quejaPrincipal"));
     }
@@ -87,7 +88,7 @@ class NuevoPacienteTest {
         NuevoPaciente p = paciente(s -> s.spo2(50).gcs(1).temperatura(45));
         assertThatThrownBy(p::validar)
                 .isInstanceOf(DatosInvalidosException.class)
-                .satisfies(e -> org.assertj.core.api.Assertions.assertThat(((DatosInvalidosException) e).errores())
+                .satisfies(e -> assertThat(((DatosInvalidosException) e).errores())
                         .extracting(ErrorCampo::campo)
                         .containsExactlyInAnyOrder("spo2", "gcs", "temperatura"));
     }

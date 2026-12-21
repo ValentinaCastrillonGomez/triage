@@ -1,5 +1,6 @@
 package co.com.vidacruz.triage.model.paciente;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -22,7 +23,7 @@ class EstadoClinicoTest {
         assertThat(desde.puedeTransicionarA(hacia)).isEqualTo(permitida);
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void transicionANuloNoEsValida() {
         assertThat(EstadoClinico.REGISTRADO.puedeTransicionarA(null)).isFalse();
     }
