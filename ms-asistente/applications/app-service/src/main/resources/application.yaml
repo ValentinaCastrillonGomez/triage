@@ -3,6 +3,9 @@ server:
   shutdown: graceful
 
 spring:
+  autoconfigure:
+    # La autenticación es por API key: sin usuario por defecto ni contraseña generada en los logs
+    exclude: org.springframework.boot.autoconfigure.security.reactive.ReactiveUserDetailsServiceAutoConfiguration
   application:
     name: ms-asistente
   lifecycle:
