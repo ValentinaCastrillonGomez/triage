@@ -120,7 +120,7 @@ podman compose up --build     # PostgreSQL, Kafka, Redis, ms-triage, ms-asistent
 | ms-asistente | http://localhost:8082 |
 | Kafka UI (opcional, perfil `tools`) | http://localhost:8090 |
 
-Probar el escalamiento rápido: en `.env`, `TRIAGE_SLA_INTERVALO=10s` y `TRIAGE_SLA_FACTOR=0.1` (SLA en décimas, es decir, 30 s para CRITICO).
+**Probar el escalamiento sin esperar:** en `.env`, `TRIAGE_SLA_INTERVALO=10s` y `TRIAGE_SLA_FACTOR=0.1`. El factor multiplica el tiempo de vencimiento sin cambiar el SLA informado: un CRITICO (SLA 5 min) se escala a los ~30-40 s. Se puede ver en `GET /triage/pacientes/{id}` (`flags.escalado`), en el topic (`paciente_escalado`) y en `/actuator/prometheus` (`triage_escalamientos_total`).
 
 ---
 

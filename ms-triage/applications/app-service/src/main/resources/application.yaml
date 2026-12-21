@@ -54,6 +54,12 @@ triage:
     intervalo: ${TRIAGE_OUTBOX_INTERVALO:500ms}
     lote: 100
   sla:
+    # Factor de demo: 0.1 hace vencer un SLA de 5 min a los 30 s (el SLA informado no cambia)
+    factor: ${TRIAGE_SLA_FACTOR:1.0}
+    monitor:
+      habilitado: ${TRIAGE_SLA_MONITOR_HABILITADO:true}
+      intervalo: ${TRIAGE_SLA_INTERVALO:30s}
+      lote: 200
     minutos:
       CRITICO: ${TRIAGE_SLA_CRITICO:5}
       URGENTE: ${TRIAGE_SLA_URGENTE:10}

@@ -8,6 +8,7 @@ import co.com.vidacruz.triage.model.exceptions.PacienteNoEncontradoException;
 import co.com.vidacruz.triage.model.exceptions.TransicionInvalidaException;
 import co.com.vidacruz.triage.model.gateways.AuditoriaRepository;
 import co.com.vidacruz.triage.model.gateways.BandejaEventos;
+import co.com.vidacruz.triage.model.gateways.MetricasTriaje;
 import co.com.vidacruz.triage.model.gateways.PacienteRepository;
 import co.com.vidacruz.triage.model.gateways.UnidadDeTrabajo;
 import co.com.vidacruz.triage.model.paciente.EstadoClinico;
@@ -46,12 +47,13 @@ class CambiarEstadoUseCaseTest {
     @Mock AuditoriaRepository auditoria;
     @Mock BandejaEventos bandeja;
     @Mock UnidadDeTrabajo unidadDeTrabajo;
+    @Mock MetricasTriaje metricas;
 
     private CambiarEstadoUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new CambiarEstadoUseCase(pacientes, auditoria, bandeja, unidadDeTrabajo,
+        useCase = new CambiarEstadoUseCase(pacientes, auditoria, bandeja, unidadDeTrabajo, metricas,
                 Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 

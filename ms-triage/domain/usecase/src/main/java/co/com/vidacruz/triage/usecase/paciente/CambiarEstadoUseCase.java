@@ -6,6 +6,7 @@ import co.com.vidacruz.triage.model.exceptions.PacienteNoEncontradoException;
 import co.com.vidacruz.triage.model.exceptions.TransicionInvalidaException;
 import co.com.vidacruz.triage.model.gateways.AuditoriaRepository;
 import co.com.vidacruz.triage.model.gateways.BandejaEventos;
+import co.com.vidacruz.triage.model.gateways.MetricasTriaje;
 import co.com.vidacruz.triage.model.gateways.PacienteRepository;
 import co.com.vidacruz.triage.model.gateways.UnidadDeTrabajo;
 import co.com.vidacruz.triage.model.paciente.EstadoClinico;
@@ -29,6 +30,7 @@ public class CambiarEstadoUseCase {
     private final AuditoriaRepository auditoria;
     private final BandejaEventos bandejaEventos;
     private final UnidadDeTrabajo unidadDeTrabajo;
+    private final MetricasTriaje metricas;
     private final Clock reloj;
 
     public Mono<Paciente> ejecutar(UUID pacienteId, EstadoClinico destino) {
@@ -49,6 +51,7 @@ public class CambiarEstadoUseCase {
                                 "El estado del paciente cambió mientras se procesaba la solicitud; consulte y reintente")))
                         .flatMap(actualizado -> auditoria.registrar(EntradaAuditoria.cambioEstado(actualizado, anterior, ahora))
                                 .then(Mono.defer(() -> bandejaEventos.encolar(EventoTriaje.cambioEstado(actualizado, anterior, ahora))))
-                                .thenReturn(actualizado)));
+                                .thenReturn(actualizado)))
+                .doOnNext(p -> metricas.cambioDeEstado(p.estado()));
     }
 }

@@ -7,6 +7,7 @@ include ':reactive-web'
 include ':scheduled-jobs'
 include ':r2dbc-postgresql'
 include ':kafka-producer'
+include ':metrics-micrometer'
 
 project(':app-service').projectDir = file('./applications/app-service')
 project(':model').projectDir = file('./domain/model')
@@ -15,3 +16,4 @@ project(':reactive-web').projectDir = file('./infrastructure/entry-points/reacti
 project(':scheduled-jobs').projectDir = file('./infrastructure/entry-points/scheduled-jobs')
 project(':r2dbc-postgresql').projectDir = file('./infrastructure/driven-adapters/r2dbc-postgresql')
 project(':kafka-producer').projectDir = file('./infrastructure/driven-adapters/kafka-producer')
+project(':metrics-micrometer').projectDir = file('./infrastructure/driven-adapters/metrics-micrometer')

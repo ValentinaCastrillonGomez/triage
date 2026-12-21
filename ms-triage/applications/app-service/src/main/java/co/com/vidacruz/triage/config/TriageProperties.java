@@ -16,13 +16,18 @@ import java.util.Map;
 public record TriageProperties(Sla sla, List<String> quejasAdministrativas) {
 
     public TriageProperties {
-        sla = sla == null ? new Sla(Map.of()) : sla;
+        sla = sla == null ? new Sla(Map.of(), 1.0) : sla;
         quejasAdministrativas = quejasAdministrativas == null ? List.of() : List.copyOf(quejasAdministrativas);
     }
 
-    public record Sla(Map<NivelTriaje, Integer> minutos) {
+    /**
+     * @param minutos SLA por nivel
+     * @param factor  multiplicador del tiempo de vencimiento (demos); 1.0 = tiempos reales
+     */
+    public record Sla(Map<NivelTriaje, Integer> minutos, Double factor) {
         public Sla {
             minutos = minutos == null ? Map.of() : Map.copyOf(minutos);
+            factor = factor == null ? 1.0 : factor;
         }
     }
 }

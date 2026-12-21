@@ -4,6 +4,7 @@ import co.com.vidacruz.triage.model.auditoria.EntradaAuditoria;
 import co.com.vidacruz.triage.model.evento.EventoTriaje;
 import co.com.vidacruz.triage.model.gateways.AuditoriaRepository;
 import co.com.vidacruz.triage.model.gateways.BandejaEventos;
+import co.com.vidacruz.triage.model.gateways.MetricasTriaje;
 import co.com.vidacruz.triage.model.gateways.PacienteRepository;
 import co.com.vidacruz.triage.model.gateways.UnidadDeTrabajo;
 import co.com.vidacruz.triage.model.paciente.EstadoClinico;
@@ -33,6 +34,7 @@ public class RegistrarPacienteUseCase {
     private final UnidadDeTrabajo unidadDeTrabajo;
     private final ClasificadorTriaje clasificador;
     private final PoliticaSla politicaSla;
+    private final MetricasTriaje metricas;
     private final Clock reloj;
 
     public Mono<Paciente> ejecutar(NuevoPaciente nuevo) {
@@ -41,7 +43,8 @@ public class RegistrarPacienteUseCase {
                         pacientes.guardar(paciente)
                                 .flatMap(guardado -> auditoria.registrar(EntradaAuditoria.registro(guardado))
                                         .then(Mono.defer(() -> bandejaEventos.encolar(EventoTriaje.registrado(guardado))))
-                                        .thenReturn(guardado))));
+                                        .thenReturn(guardado))))
+                .doOnNext(p -> metricas.pacienteClasificado(p.nivel()));
     }
 
     private Paciente construir(NuevoPaciente nuevo) {

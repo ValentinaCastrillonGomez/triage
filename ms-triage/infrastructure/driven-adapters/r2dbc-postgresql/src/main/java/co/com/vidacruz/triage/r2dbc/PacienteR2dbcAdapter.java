@@ -9,6 +9,7 @@ import io.r2dbc.spi.Readable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
@@ -75,6 +76,35 @@ public class PacienteR2dbcAdapter implements PacienteRepository {
                 .bind("momento", momento)
                 .map(PacienteR2dbcAdapter::mapear)
                 .one();
+    }
+
+    /**
+     * UPDATE atómico e idempotente: la subconsulta toma candidatos con {@code FOR UPDATE SKIP LOCKED}
+     * (dos réplicas nunca toman la misma fila) y el WHERE externo vuelve a exigir {@code escalado = false}
+     * y {@code estado = 'REGISTRADO'}, de modo que un paciente se escala una sola vez y nunca si ya entró a consulta.
+     */
+    @Override
+    public Flux<Paciente> escalarVencidos(Instant ahora, double factorSla, int lote) {
+        return db.sql("""
+                        UPDATE pacientes p
+                           SET escalado = TRUE, fecha_escalamiento = :ahora
+                         WHERE p.id IN (
+                                SELECT c.id
+                                  FROM pacientes c
+                                 WHERE c.estado = 'REGISTRADO'
+                                   AND c.escalado = FALSE
+                                   AND c.fecha_registro + make_interval(secs => c.sla_minutos * 60 * :factor) < :ahora
+                                 ORDER BY c.fecha_registro
+                                 LIMIT :lote
+                                   FOR UPDATE SKIP LOCKED)
+                           AND p.estado = 'REGISTRADO'
+                           AND p.escalado = FALSE
+                        RETURNING %s""".formatted(COLUMNAS))
+                .bind("ahora", ahora)
+                .bind("factor", factorSla)
+                .bind("lote", lote)
+                .map(PacienteR2dbcAdapter::mapear)
+                .all();
     }
 
     static Paciente mapear(Readable row) {

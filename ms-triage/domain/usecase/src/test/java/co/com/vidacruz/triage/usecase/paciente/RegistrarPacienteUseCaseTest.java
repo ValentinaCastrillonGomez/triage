@@ -7,6 +7,7 @@ import co.com.vidacruz.triage.model.evento.TipoEventoTriaje;
 import co.com.vidacruz.triage.model.exceptions.DatosInvalidosException;
 import co.com.vidacruz.triage.model.gateways.AuditoriaRepository;
 import co.com.vidacruz.triage.model.gateways.BandejaEventos;
+import co.com.vidacruz.triage.model.gateways.MetricasTriaje;
 import co.com.vidacruz.triage.model.gateways.PacienteRepository;
 import co.com.vidacruz.triage.model.gateways.UnidadDeTrabajo;
 import co.com.vidacruz.triage.model.paciente.EstadoClinico;
@@ -45,13 +46,14 @@ class RegistrarPacienteUseCaseTest {
     @Mock AuditoriaRepository auditoria;
     @Mock BandejaEventos bandeja;
     @Mock UnidadDeTrabajo unidadDeTrabajo;
+    @Mock MetricasTriaje metricas;
 
     private RegistrarPacienteUseCase useCase;
 
     @BeforeEach
     void setUp() {
         useCase = new RegistrarPacienteUseCase(pacientes, auditoria, bandeja, unidadDeTrabajo,
-                new ClasificadorTriaje(List.of("renovación de recetario")), PoliticaSla.porDefecto(),
+                new ClasificadorTriaje(List.of("renovación de recetario")), PoliticaSla.porDefecto(), metricas,
                 Clock.fixed(AHORA, ZoneOffset.UTC));
     }
 
@@ -90,6 +92,7 @@ class RegistrarPacienteUseCaseTest {
         assertThat(evento.getValue().tipo()).isEqualTo(TipoEventoTriaje.PACIENTE_REGISTRADO);
         assertThat(evento.getValue().data()).containsEntry("nivel", "CRITICO").containsEntry("slaMinutos", 5);
         verify(unidadDeTrabajo).enTransaccion(any());
+        verify(metricas).pacienteClasificado(NivelTriaje.CRITICO);
     }
 
     @Test
@@ -104,6 +107,7 @@ class RegistrarPacienteUseCaseTest {
 
         verify(pacientes, never()).guardar(any());
         verify(bandeja, never()).encolar(any());
+        verify(metricas, never()).pacienteClasificado(any());
     }
 
     @Test

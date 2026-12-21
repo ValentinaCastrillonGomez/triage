@@ -7,6 +7,7 @@ dependencies {
     implementation project(':scheduled-jobs')
     implementation project(':r2dbc-postgresql')
     implementation project(':kafka-producer')
+    implementation project(':metrics-micrometer')
 
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
