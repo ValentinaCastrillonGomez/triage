@@ -17,6 +17,9 @@ jobs:
   test:
     name: Tests ${{ matrix.servicio }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     strategy:
       fail-fast: false
       matrix:
@@ -25,16 +28,23 @@ jobs:
       run:
         working-directory: ${{ matrix.servicio }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       # Unitarios, ArchUnit, BlockHound e integración con Testcontainers (Docker del runner).
       # EvaluacionRagGeminiIT se omite: no hay GEMINI_API_KEY en CI.
       - run: ./gradlew build --no-daemon --console=plain
-      - uses: actions/upload-artifact@v4
+      # Publica cada test fallido como anotación del check (visible sin descargar los logs)
+      - uses: mikepenz/action-junit-report@v5
+        if: always()
+        with:
+          report_paths: '${{ matrix.servicio }}/**/build/test-results/test/TEST-*.xml'
+          check_name: JUnit ${{ matrix.servicio }}
+          detailed_summary: true
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: reportes-${{ matrix.servicio }}
@@ -56,7 +66,7 @@ jobs:
       RG: rg-vidacruz
       TAG: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
