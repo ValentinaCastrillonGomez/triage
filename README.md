@@ -1,0 +1,143 @@
+# VidaCruz — Sistema de Triaje Digital con Asistente Clínico
+
+Backend reactivo (Spring Boot 3 + WebFlux + Project Reactor) compuesto por dos microservicios que se integran de forma asíncrona por Kafka:
+
+| Servicio | Responsabilidad | Persistencia |
+| :--- | :--- | :--- |
+| **ms-triage** | Registro y clasificación automática (RN-01), flujo de estados (RF-02), monitoreo de SLA y escalamiento (RF-03), reporte de operación con SQL avanzado (RF-05), auditoría clínica (RN-04). Publica eventos en `triaje.eventos`. | PostgreSQL (R2DBC) |
+| **ms-asistente** | Consulta de protocolos con RAG y anti-alucinación (RF-04 A), vista del estado de la urgencia reconstruida desde Kafka (RF-04 B), alertas de escalamiento al equipo médico (RF-06). | Redis (vista materializada) + vector store en memoria |
+
+
+---
+
+## 1. Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph Clientes
+        ENF[Enfermería / Recepción]
+        MED[Médicos]
+    end
+
+    subgraph ms-triage [ms-triage · WebFlux]
+        API_T[API REST<br/>/triage/**]
+        UC_T[Casos de uso<br/>clasificación · estados · SLA]
+        SCH[SLA Scheduler<br/>Flux.interval]
+        OUT[Outbox Relay]
+    end
+
+    subgraph ms-asistente [ms-asistente · WebFlux]
+        API_A[API REST<br/>/asistente/** · /alertas/**]
+        RAG[RAG + Guardrails<br/>Spring AI]
+        CB{{Resilience4j<br/>Circuit Breaker}}
+        CONS[Consumidor Kafka<br/>reactor-kafka]
+        ALR[Alertas<br/>SSE + Webhook]
+    end
+
+    PG[(PostgreSQL<br/>pacientes · auditoría · outbox)]
+    K[[Kafka<br/>triaje.eventos]]
+    R[(Redis<br/>vista de urgencias)]
+    VS[(Vector store<br/>en memoria)]
+    LLM[(Gemini API<br/>chat + embeddings)]
+    WH[Webhook externo<br/>Teams / Slack / Discord]
+
+    ENF --> API_T --> UC_T --> PG
+    SCH --> UC_T
+    PG --> OUT --> K
+    K --> CONS --> R
+    CONS --> ALR --> WH
+    MED --> API_A
+    API_A --> R
+    API_A --> RAG --> VS
+    RAG --> CB --> LLM
+    ALR -. SSE .-> MED
+```
+
+**Estilo interno:** Arquitectura Hexagonal / Clean Architecture (scaffold de Bancolombia en Gradle), en su variante **reactiva**: los puertos del dominio devuelven `Mono`/`Flux` y el dominio no depende de Spring.
+
+```
+ms-triage/
+├── applications/app-service        # main, configuración e inyección de dependencias
+├── domain/model                    # entidades, value objects, reglas (RN-01, RN-02), puertos
+├── domain/usecase                  # casos de uso reactivos
+├── infrastructure/entry-points
+│   ├── reactive-web                # controladores WebFlux + manejo global de errores
+│   └── sla-scheduler               # proceso de fondo de escalamiento
+└── infrastructure/driven-adapters
+    ├── r2dbc-postgresql            # repositorios R2DBC, consultas SQL avanzadas (RF-05)
+    └── kafka-outbox                # relay outbox → Kafka
+```
+
+Las decisiones principales están en los ADR:
+
+| ADR | Decisión |
+| :--- | :--- |
+| [0001](docs/adr/0001-descomposicion-y-arquitectura.md) | Dos microservicios con arquitectura hexagonal reactiva |
+| [0002](docs/adr/0002-formato-eventos-kafka.md) | Eventos JSON con sobre (estilo CloudEvents) y clave `pacienteId` |
+| [0003](docs/adr/0003-outbox-e-idempotencia-escalamiento.md) | Transactional outbox y escalamiento idempotente con UPDATE condicional |
+| [0004](docs/adr/0004-rag-vector-store-y-anti-alucinacion.md) | RAG con Spring AI, vector store en memoria y guardrails anti-alucinación |
+| [0005](docs/adr/0005-modo-degradado-llm.md) | Circuit breaker y modo degradado (`503`) sobre el LLM |
+| [0006](docs/adr/0006-alertas-escalamiento.md) | RF-06: alertas por SSE y webhook configurable |
+| [0007](docs/adr/0007-autenticacion-api-key.md) | Autenticación por API key |
+| [0008](docs/adr/0008-despliegue-azure-container-apps.md) | Despliegue en Azure Container Apps (optimizado para la capa gratuita) |
+
+
+---
+
+## 2. Tecnologías
+
+| Área | Tecnología |
+| :--- | :--- |
+| Lenguaje / runtime | Java 21 (Eclipse Temurin) |
+| Framework | Spring Boot 3.5, Spring WebFlux, Project Reactor |
+| Persistencia | PostgreSQL 16 con **R2DBC** (operación) + Flyway (solo migraciones al arranque) |
+| Mensajería | Apache Kafka 3.9 (KRaft), `reactor-kafka` (consumo con backpressure) |
+| Vista materializada | Redis 7 (Spring Data Redis Reactive / Lettuce) |
+| IA | Spring AI 1.x sobre el endpoint compatible con OpenAI de **Google Gemini** (chat + embeddings), `SimpleVectorStore` |
+| Resiliencia | Resilience4j (circuit breaker, time limiter, retry) |
+| Observabilidad | Spring Boot Actuator (liveness/readiness), Micrometer + Prometheus, Micrometer Tracing + OpenTelemetry, logs JSON con `traceId` |
+| Seguridad | Spring Security WebFlux (API key), Bean Validation |
+| Tests | JUnit 5, Reactor `StepVerifier`, Mockito, Testcontainers (PostgreSQL, Kafka, Redis), WireMock (LLM), ArchUnit |
+| Build | Gradle 8 (scaffold Clean Architecture de Bancolombia) |
+| Infraestructura | Docker, docker-compose, manifests de Kubernetes, Azure Container Apps, GitHub Actions, GHCR |
+
+---
+
+## 3. Ejecución local 🚧
+
+**Prerrequisitos:** Podman 5+ (o Docker) con un proveedor de Compose v2, y una API key de Gemini ([aistudio.google.com](https://aistudio.google.com/apikey)). El JDK solo hace falta para desarrollar, porque la compilación ocurre dentro del contenedor. La máquina Podman necesita **al menos 6 GiB de RAM**:
+
+```powershell
+podman machine stop; podman machine set --memory 6144; podman machine start
+```
+
+Levantar todo con un solo comando (el archivo es Compose estándar, así que también funciona `docker compose up --build`):
+
+```powershell
+Copy-Item .env.example .env   # completar GEMINI_API_KEY y las API keys de los servicios
+podman compose up --build     # PostgreSQL, Kafka, Redis, ms-triage, ms-asistente
+```
+
+| Servicio | URL |
+| :--- | :--- |
+| ms-triage | http://localhost:8081 |
+| ms-asistente | http://localhost:8082 |
+| Kafka UI (opcional, perfil `tools`) | http://localhost:8090 |
+
+Probar el escalamiento rápido: en `.env`, `TRIAGE_SLA_INTERVALO=10s` y `TRIAGE_SLA_FACTOR=0.1` (SLA en décimas, es decir, 30 s para CRITICO).
+
+---
+
+## 4. Despliegue en Azure 🚧
+
+Ver [ADR-0008](docs/adr/0008-despliegue-azure-container-apps.md) y [`deploy/`](deploy/).
+URLs públicas: _se completan al desplegar_.
+
+---
+
+## 5. Tests 🚧
+
+```bash
+cd ms-triage && ./gradlew test      # requiere Docker para Testcontainers
+cd ms-asistente && ./gradlew test
+```
