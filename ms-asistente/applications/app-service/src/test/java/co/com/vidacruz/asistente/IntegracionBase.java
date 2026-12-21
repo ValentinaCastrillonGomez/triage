@@ -22,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * y un receptor HTTP local que hace de webhook de Teams/Slack.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        ClienteConApiKey.PROPIEDAD,
         "spring.ai.openai.api-key=clave-de-prueba",
         "asistente.rag.umbral-similitud=0.25",
         "asistente.alertas.keep-alive=300ms",
@@ -30,7 +31,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 })
 @AutoConfigureWebTestClient
 @AutoConfigureObservability
-@Import(ModelosFalsos.class)
+@Import({ModelosFalsos.class, ClienteConApiKey.class})
 public abstract class IntegracionBase {
 
     static final GenericContainer<?> REDIS = new GenericContainer<>(

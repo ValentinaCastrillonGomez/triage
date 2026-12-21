@@ -34,7 +34,7 @@ class PublicarEventosPendientesUseCaseTest {
     private final EventoPendiente e3 = evento();
 
     private static EventoPendiente evento() {
-        return new EventoPendiente(UUID.randomUUID(), UUID.randomUUID(), "paciente_registrado", "{}");
+        return new EventoPendiente(UUID.randomUUID(), UUID.randomUUID(), "paciente_registrado", "{}", null);
     }
 
     @BeforeEach

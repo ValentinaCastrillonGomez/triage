@@ -24,10 +24,12 @@ import static org.awaitility.Awaitility.await;
 @DisplayName("Evaluación RAG con Gemini real")
 @EnabledIfEnvironmentVariable(named = "GEMINI_API_KEY", matches = ".+")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        ClienteConApiKey.PROPIEDAD,
         "asistente.kafka.habilitado=false",
         "logging.structured.format.console="
 })
 @AutoConfigureWebTestClient(timeout = "60s")
+@org.springframework.context.annotation.Import(ClienteConApiKey.class)
 class EvaluacionRagGeminiIT {
 
     @DynamicPropertySource

@@ -7,6 +7,9 @@ spring:
     name: ms-triage
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  reactor:
+    # Propaga el contexto de trazado (traceId en logs y spans) a través de los operadores de Reactor
+    context-propagation: auto
   r2dbc:
     url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:triage}
     username: ${DB_USERNAME:triage}
@@ -36,6 +39,14 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+      export:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
 
 logging:
   structured:
@@ -46,6 +57,9 @@ logging:
     co.com.vidacruz: ${LOG_LEVEL:INFO}
 
 triage:
+  seguridad:
+    # Formato clave:ROL separadas por comas (ROL = ENFERMERIA | MEDICO | ADMIN). Solo por variable de entorno.
+    api-keys: ${TRIAGE_API_KEYS:}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     topic: ${KAFKA_TOPIC:triaje.eventos}

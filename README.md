@@ -117,7 +117,8 @@ podman compose up --build     # PostgreSQL, Kafka, Redis, ms-triage, ms-asistent
 | Servicio | URL |
 | :--- | :--- |
 | ms-triage | http://localhost:8081 |
-| ms-asistente | http://localhost:8082 (alertas en vivo: `curl -N http://localhost:8082/alertas/stream`) |
+| ms-asistente | http://localhost:8082 (alertas en vivo: `curl -N -H "X-API-Key: dev-medico" http://localhost:8082/alertas/stream`) |
+| Jaeger (perfil `observabilidad`) | http://localhost:16686 |
 | Kafka UI (opcional, perfil `tools`) | http://localhost:8090 |
 
 **Probar el escalamiento sin esperar:** en `.env`, `TRIAGE_SLA_INTERVALO=10s` y `TRIAGE_SLA_FACTOR=0.1`. El factor multiplica el tiempo de vencimiento sin cambiar el SLA informado: un CRITICO (SLA 5 min) se escala a los ~30-40 s. Se puede ver en `GET /triage/pacientes/{id}` (`flags.escalado`), en el topic (`paciente_escalado`) y en `/actuator/prometheus` (`triage_escalamientos_total`).
@@ -127,6 +128,26 @@ podman compose up --build     # PostgreSQL, Kafka, Redis, ms-triage, ms-asistent
 > En Windows PowerShell 5.1, `Invoke-RestMethod` muestra mal las tildes de las respuestas (las decodifica como Latin-1). El servicio responde UTF-8 válido: usa `curl.exe` o PowerShell 7.
 
 **Modelos de IA** (configurables): chat `gemini-3.5-flash-lite`, embeddings `gemini-embedding-001`, umbral de similitud 0,70 (calibración en el [ADR-0004](docs/adr/0004-rag-vector-store-y-anti-alucinacion.md)).
+
+### Probar la API
+
+Los endpoints requieren `X-API-Key` (claves de desarrollo en `.env.example`: `dev-enfermeria`, `dev-medico`, `dev-admin`). La colección [`docs/postman/VidaCruz.postman_collection.json`](docs/postman/VidaCruz.postman_collection.json) recorre E1-E6, las transiciones, la auditoría, el reporte, las 3 consultas del asistente y la seguridad, con asserts automáticos:
+
+```powershell
+npx newman run docs/postman/VidaCruz.postman_collection.json --folder "2. RF-01 Registro y clasificación (E1-E6)"
+```
+
+### Observabilidad
+
+- **Probes:** `/actuator/health/liveness` y `/actuator/health/readiness` (públicas). La readiness incluye la BD (triage) y Redis + corpus indexado (asistente).
+- **Logs:** JSON (formato ECS) con `traceId`/`spanId` para correlación. El mismo `traceId` aparece en los logs de ambos servicios para una misma operación (por ejemplo, el registro en triaje y su procesamiento en el asistente).
+- **Métricas:** `/actuator/prometheus` (rol ADMIN): `triage_clasificaciones_total{nivel}`, `triage_escalamientos_total{nivel}`, `asistente_llm_latencia_seconds{operacion}`, `asistente_consultas_total{resultado}`, entre otras.
+- **Trazado distribuido (OpenTelemetry):** la traza de una petición al triaje continúa en el asistente a través de Kafka. El outbox guarda el `traceparent` y el consumidor lo retoma con la observación de reactor-kafka. Para verla en Jaeger:
+
+```powershell
+# en .env: OTEL_EXPORT_ENABLED=true
+podman compose --profile observabilidad up -d   # UI en http://localhost:16686
+```
 
 ## 4. Despliegue en Azure 🚧
 

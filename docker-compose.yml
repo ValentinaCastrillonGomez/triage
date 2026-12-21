@@ -83,6 +83,7 @@ services:
     environment:
       DB_HOST: postgres
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     ports:
       - "8081:8081"
     healthcheck:
@@ -106,6 +107,7 @@ services:
     environment:
       REDIS_HOST: redis
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     ports:
       - "8082:8082"
     healthcheck:
@@ -126,6 +128,14 @@ services:
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
     ports:
       - "8090:8080"
+
+  # Trazado distribuido (OpenTelemetry). Activar con --profile observabilidad y OTEL_EXPORT_ENABLED=true
+  jaeger:
+    image: docker.io/jaegertracing/jaeger:2.23.0
+    profiles: ["observabilidad"]
+    ports:
+      - "16686:16686"
+      - "4318:4318"
 
 volumes:
   postgres-data:

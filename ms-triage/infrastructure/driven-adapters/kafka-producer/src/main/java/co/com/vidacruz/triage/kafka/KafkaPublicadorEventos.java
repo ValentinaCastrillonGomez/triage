@@ -36,6 +36,9 @@ public class KafkaPublicadorEventos implements PublicadorEventos {
                             .add("eventType", evento.tipo().getBytes(UTF_8))
                             .add("eventId", evento.id().toString().getBytes(UTF_8))
                             .add("contentType", "application/json".getBytes(UTF_8));
+                    if (evento.traceparent() != null) {
+                        registro.headers().add("traceparent", evento.traceparent().getBytes(UTF_8));
+                    }
                     producer.send(registro, (metadata, error) -> {
                         if (error != null) {
                             sink.error(error);

@@ -34,7 +34,9 @@ class EventosKafkaIT extends IntegracionBase {
 
     @Test
     void publicaLosEventosDelPacienteEnOrdenConClavePacienteIdYSobreDocumentado() throws Exception {
+        String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
         JsonNode creado = client.post().uri("/triage/pacientes")
+                .header("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01")
                 .bodyValue(PacientesApiIT.cuerpo(95, 150, 95, 91, 37.0, 4, 15, "Dificultad para respirar"))
                 .exchange().expectStatus().isCreated()
                 .expectBody(JsonNode.class).returnResult().getResponseBody();
@@ -71,6 +73,10 @@ class EventosKafkaIT extends IntegracionBase {
         assertThat(registrado.at("/data/slaMinutos").asInt()).isEqualTo(10);
         assertThat(new String(recibidos.getFirst().headers().lastHeader("eventType").value()))
                 .isEqualTo("paciente_registrado");
+
+        // La traza de la petición HTTP continúa en el mensaje de Kafka, aunque lo publique el relay más tarde
+        assertThat(new String(recibidos.getFirst().headers().lastHeader("traceparent").value()))
+                .startsWith("00-" + traceId + "-");
 
         JsonNode alta = mapper.readTree(recibidos.get(2).value());
         assertThat(alta.at("/data/estadoAnterior").asText()).isEqualTo("EN_CONSULTA");

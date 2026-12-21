@@ -4,6 +4,11 @@ import co.com.vidacruz.asistente.model.evento.EventoTriaje;
 import co.com.vidacruz.asistente.usecase.alertas.NotificarEscalamientoUseCase;
 import co.com.vidacruz.asistente.usecase.urgencias.ActualizarVistaUrgenciasUseCase;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
+import reactor.kafka.receiver.observation.KafkaReceiverObservation;
+import reactor.kafka.receiver.observation.KafkaRecordReceiverContext;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -52,6 +57,7 @@ public class ConsumidorEventosTriaje implements SmartLifecycle {
     private final ActualizarVistaUrgenciasUseCase actualizarVista;
     private final NotificarEscalamientoUseCase notificarEscalamiento;
     private final MeterRegistry meterRegistry;
+    private final ObservationRegistry observationRegistry;
     private final Disposable.Composite suscripciones = Disposables.composite();
     private volatile boolean corriendo;
     private KafkaSender<String, String> dlq;
@@ -59,12 +65,14 @@ public class ConsumidorEventosTriaje implements SmartLifecycle {
     public ConsumidorEventosTriaje(ConsumidorProperties props, LectorEventos lector,
                                    ActualizarVistaUrgenciasUseCase actualizarVista,
                                    NotificarEscalamientoUseCase notificarEscalamiento,
-                                   MeterRegistry meterRegistry) {
+                                   MeterRegistry meterRegistry,
+                                   ObservationRegistry observationRegistry) {
         this.props = props;
         this.lector = lector;
         this.actualizarVista = actualizarVista;
         this.notificarEscalamiento = notificarEscalamiento;
         this.meterRegistry = meterRegistry;
+        this.observationRegistry = observationRegistry;
     }
 
     @Override
@@ -86,11 +94,27 @@ public class ConsumidorEventosTriaje implements SmartLifecycle {
                 .subscription(List.of(props.topic()))
                 .commitInterval(Duration.ofSeconds(1));
         return Flux.defer(() -> KafkaReceiver.create(opciones).receive())
-                .concatMap(registro -> procesar(grupo, registro, manejador).thenReturn(registro))
+                .concatMap(registro -> procesarObservado(grupo, registro, manejador).thenReturn(registro))
                 .doOnNext(registro -> registro.receiverOffset().acknowledge())
                 .doOnError(e -> log.error("Consumidor {} detenido por error; se reiniciará: {}", grupo, e.toString()))
                 .retryWhen(Retry.backoff(Long.MAX_VALUE, Duration.ofSeconds(1)).maxBackoff(Duration.ofSeconds(30)))
                 .subscribe();
+    }
+
+    /**
+     * Trazado distribuido: crea una observación por mensaje que continúa la traza recibida en el header
+     * {@code traceparent} (publicado por el outbox de ms-triage). Así el traceId de la petición original aparece
+     * en los logs y spans del procesamiento en el asistente.
+     */
+    private Mono<Void> procesarObservado(String grupo, ReceiverRecord<String, String> registro,
+                                         Function<EventoTriaje, Mono<Void>> manejador) {
+        Observation observacion = KafkaReceiverObservation.RECEIVER_OBSERVATION.start(null,
+                KafkaReceiverObservation.DefaultKafkaReceiverObservationConvention.INSTANCE,
+                () -> new KafkaRecordReceiverContext(registro, grupo, props.bootstrapServers()), observationRegistry);
+        return procesar(grupo, registro, manejador)
+                .doOnError(observacion::error)
+                .doFinally(senal -> observacion.stop())
+                .contextWrite(ctx -> ctx.put(ObservationThreadLocalAccessor.KEY, observacion));
     }
 
     private Mono<Void> procesar(String grupo, ReceiverRecord<String, String> registro,
@@ -99,7 +123,10 @@ public class ConsumidorEventosTriaje implements SmartLifecycle {
                 .flatMap(evento -> evento
                         .map(e -> manejador.apply(e)
                                 .retryWhen(Retry.backoff(3, Duration.ofMillis(200)))
-                                .doOnSuccess(v -> contar(grupo, "procesado")))
+                                .doOnSuccess(v -> {
+                                    contar(grupo, "procesado");
+                                    log.debug("[{}] Evento {} {} procesado", grupo, e.tipo().codigo(), e.eventId());
+                                }))
                         .orElseGet(() -> {
                             contar(grupo, "ignorado");
                             return Mono.empty();

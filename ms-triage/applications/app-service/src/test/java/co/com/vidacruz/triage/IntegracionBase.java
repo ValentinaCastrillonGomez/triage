@@ -14,6 +14,7 @@ import org.testcontainers.utility.DockerImageName;
  * por todas las clases (patrón singleton) para que el contexto de Spring se reutilice.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        ClienteConApiKey.PROPIEDAD,
         "triage.outbox.intervalo=200ms",
         // El escalamiento se invoca explícitamente en EscalamientoIT para controlar el momento
         "triage.sla.monitor.habilitado=false",
@@ -21,6 +22,7 @@ import org.testcontainers.utility.DockerImageName;
 })
 @AutoConfigureWebTestClient
 @AutoConfigureObservability
+@org.springframework.context.annotation.Import(ClienteConApiKey.class)
 public abstract class IntegracionBase {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
