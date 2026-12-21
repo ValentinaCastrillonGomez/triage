@@ -213,8 +213,13 @@ Todas las variables están documentadas en [`.env.example`](.env.example). Las m
 Todos los endpoints requieren el header `X-API-Key`. La colección [`docs/postman/VidaCruz.postman_collection.json`](docs/postman/VidaCruz.postman_collection.json) recorre E1-E6, las transiciones, la auditoría, el reporte, las 3 consultas del asistente y la seguridad, con asserts automáticos. Se puede importar en Postman o correr desde la terminal con Node.js:
 
 ```bash
-npx newman run docs/postman/VidaCruz.postman_collection.json
+npx newman run docs/postman/VidaCruz.postman_collection.json \
+  --folder "1. Salud (público)" --folder "2. RF-01 Registro y clasificación (E1-E6)" \
+  --folder "3. RF-02 Flujo de estados" --folder "4. RF-05 Reporte de operación (ADMIN)" \
+  --folder "5. RF-04 Asistente clínico" --folder "6. Seguridad"
 ```
+
+La carpeta 7 abre el stream de alertas (SSE), que queda abierto: se prueba a mano desde Postman.
 
 ### Observabilidad
 
