@@ -12,7 +12,87 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL:false}
       timeout: 2s
+  http:
+    client:
+      connect-timeout: 5s
+      read-timeout: 15s
+  ai:
+    # Los reintentos los gobierna Resilience4j, no el RetryTemplate interno de Spring AI
+    retry:
+      max-attempts: 1
+    model:
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+    openai:
+      # Gemini por su API compatible con OpenAI. La key llega solo por variable de entorno.
+      api-key: ${GEMINI_API_KEY:sin-configurar}
+      base-url: ${LLM_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      chat:
+        completions-path: /chat/completions
+        options:
+          model: ${LLM_CHAT_MODEL:gemini-3.5-flash-lite}
+          temperature: 0.0
+      embedding:
+        embeddings-path: /embeddings
+        options:
+          model: ${LLM_EMBEDDING_MODEL:gemini-embedding-001}
+
+asistente:
+  rag:
+    corpus: classpath:corpus/*.md
+    max-fragmentos: 4
+    umbral-similitud: ${RAG_UMBRAL_SIMILITUD:0.70}
+  kafka:
+    habilitado: ${ASISTENTE_KAFKA_HABILITADO:true}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    topic: ${KAFKA_TOPIC:triaje.eventos}
+    topic-dlq: ${KAFKA_TOPIC_DLQ:triaje.eventos.dlq}
+    grupo-vista: asistente-vista-urgencias
+    grupo-alertas: asistente-alertas
+  alertas:
+    webhook-url: ${ALERTAS_WEBHOOK_URL:}
+    webhook-reintentos: 3
+    historial: 50
+    keep-alive: 15s
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      llm:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 4
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 8s
+        slow-call-rate-threshold: 80
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+      webhook:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 60s
+  timelimiter:
+    instances:
+      llm:
+        timeout-duration: 12s
+        cancel-running-future: true
+  retry:
+    instances:
+      llm:
+        max-attempts: 2
+        wait-duration: 500ms
+        retry-exceptions:
+          - org.springframework.ai.retry.TransientAiException
+          - org.springframework.web.client.ResourceAccessException
+          - java.util.concurrent.TimeoutException
 
 management:
   endpoints:
@@ -26,7 +106,7 @@ management:
       show-details: never
       group:
         readiness:
-          include: readinessState,redis
+          include: readinessState,redis,corpus
   metrics:
     tags:
       application: ${spring.application.name}

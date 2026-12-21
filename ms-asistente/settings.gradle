@@ -4,10 +4,18 @@ include ':app-service'
 include ':model'
 include ':usecase'
 include ':reactive-web'
+include ':kafka-consumer'
 include ':redis-reactive'
+include ':ia-spring-ai'
+include ':alertas'
+include ':metrics-micrometer'
 
 project(':app-service').projectDir = file('./applications/app-service')
 project(':model').projectDir = file('./domain/model')
 project(':usecase').projectDir = file('./domain/usecase')
 project(':reactive-web').projectDir = file('./infrastructure/entry-points/reactive-web')
+project(':kafka-consumer').projectDir = file('./infrastructure/entry-points/kafka-consumer')
 project(':redis-reactive').projectDir = file('./infrastructure/driven-adapters/redis-reactive')
+project(':ia-spring-ai').projectDir = file('./infrastructure/driven-adapters/ia-spring-ai')
+project(':alertas').projectDir = file('./infrastructure/driven-adapters/alertas')
+project(':metrics-micrometer').projectDir = file('./infrastructure/driven-adapters/metrics-micrometer')

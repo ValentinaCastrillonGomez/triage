@@ -117,12 +117,16 @@ podman compose up --build     # PostgreSQL, Kafka, Redis, ms-triage, ms-asistent
 | Servicio | URL |
 | :--- | :--- |
 | ms-triage | http://localhost:8081 |
-| ms-asistente | http://localhost:8082 |
+| ms-asistente | http://localhost:8082 (alertas en vivo: `curl -N http://localhost:8082/alertas/stream`) |
 | Kafka UI (opcional, perfil `tools`) | http://localhost:8090 |
 
 **Probar el escalamiento sin esperar:** en `.env`, `TRIAGE_SLA_INTERVALO=10s` y `TRIAGE_SLA_FACTOR=0.1`. El factor multiplica el tiempo de vencimiento sin cambiar el SLA informado: un CRITICO (SLA 5 min) se escala a los ~30-40 s. Se puede ver en `GET /triage/pacientes/{id}` (`flags.escalado`), en el topic (`paciente_escalado`) y en `/actuator/prometheus` (`triage_escalamientos_total`).
 
 ---
+
+> En Windows PowerShell 5.1, `Invoke-RestMethod` muestra mal las tildes de las respuestas (las decodifica como Latin-1). El servicio responde UTF-8 válido: usa `curl.exe` o PowerShell 7.
+
+**Modelos de IA** (configurables): chat `gemini-3.5-flash-lite`, embeddings `gemini-embedding-001`, umbral de similitud 0,70 (calibración en el [ADR-0004](docs/adr/0004-rag-vector-store-y-anti-alucinacion.md)).
 
 ## 4. Despliegue en Azure 🚧
 
