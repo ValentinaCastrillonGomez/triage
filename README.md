@@ -103,13 +103,9 @@ Las decisiones principales están en los ADR:
 
 ---
 
-## 3. Ejecución local 🚧
+## 3. Ejecución local
 
-**Prerrequisitos:** Podman 5+ (o Docker) con un proveedor de Compose v2, y una API key de Gemini ([aistudio.google.com](https://aistudio.google.com/apikey)). El JDK solo hace falta para desarrollar, porque la compilación ocurre dentro del contenedor. La máquina Podman necesita **al menos 6 GiB de RAM**:
-
-```powershell
-podman machine stop; podman machine set --memory 6144; podman machine start
-```
+**Prerrequisitos:** Podman 5+ (o Docker) con un proveedor de Compose v2, y una API key de Gemini ([aistudio.google.com](https://aistudio.google.com/apikey)). El JDK solo hace falta para desarrollar, porque la compilación ocurre dentro del contenedor. El stack completo usa cerca de 3 GB de RAM. Con Podman sobre WSL, la memoria la define WSL (por defecto, el 50% de la RAM del equipo) y se ajusta en `%UserProfile%\.wslconfig`.
 
 Levantar todo con un solo comando (el archivo es Compose estándar, así que también funciona `docker compose up --build`):
 

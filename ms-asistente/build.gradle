@@ -1,0 +1,16 @@
+buildscript {
+    ext {
+        springBootVersion = '3.5.16'
+        lombokVersion = '1.18.38'
+        archunitVersion = '1.4.1'
+        blockhoundVersion = '1.0.13.RELEASE'
+    }
+}
+
+plugins {
+    id 'org.springframework.boot' version '3.5.16' apply false
+    id 'io.spring.dependency-management' version '1.1.7' apply false
+    id 'jacoco'
+}
+
+apply from: './main.gradle'
